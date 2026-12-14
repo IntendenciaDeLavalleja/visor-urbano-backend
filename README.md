@@ -17,6 +17,8 @@ API Flask, administración, migraciones Alembic y PostgreSQL con PostGIS. La [in
 5. Desplegá una instancia de cada servicio. El primer arranque de PostGIS crea los roles y las extensiones en un volumen vacío. Con `AUTO_MIGRATE=true`, el backend aplica las migraciones e inicializa el catálogo antes de atender solicitudes. Esperá a que ambos servicios estén saludables y ejecutá `flask db check` en el contenedor `backend`.
 6. Desplegá el [frontend](https://github.com/IntendenciaDeLavalleja/visor-urbano-frontend#despliegue-en-coolify) con el mismo `VISOR_NETWORK` y `SITE_URL`. El alias interno de la API es `visor-urbano-api` en el puerto 8000. PostGIS permanece en la red privada del backend.
 
+Si usás el Dockerfile directamente, consultá la [configuración de PostGIS, la red y los controles de salud](docs/COOLIFY.md).
+
 ### Puesta en servicio
 
 Comprobá que `/api/v1/ready` responda con `estado=disponible` y `ensayo=false` por el dominio del frontend. No hay contraseñas predefinidas. En la consola privada del backend ejecutá `flask create-admin USUARIO CORREO` y escribí la contraseña cuando se solicite. Verificá el segundo factor desde `/admin/login`. El indicador `--superuser` añade el perfil de auditoría.
