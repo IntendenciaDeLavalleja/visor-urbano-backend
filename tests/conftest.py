@@ -15,6 +15,7 @@ def app(tmp_path):
     instance = create_app(
         {
             "TESTING": True,
+            "PUBLIC_AUTH_ENABLED": True,
             "SECRET_KEY": secrets.token_hex(32),
             "SQLALCHEMY_DATABASE_URI": connection(True, "visor_test"),
             "PRIVATE_DIR": str(tmp_path),

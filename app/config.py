@@ -87,6 +87,7 @@ def settings():
     return dict(
         FLASK_CONFIG=name,
         DEMO=demo,
+        PUBLIC_AUTH_ENABLED=flag("PUBLIC_AUTH_ENABLED", False),
         SECRET_KEY=value("SECRET_KEY"),
         SITE_URL=site,
         CORS_ALLOWED_ORIGINS=origins,

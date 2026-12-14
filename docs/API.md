@@ -58,6 +58,10 @@ El lote inicial contiene el número 1234 en Minas y José Pedro Varela. Con el c
 
 ## Identidad y escrituras
 
+El campo `acceso_publico` de `GET /sesion` informa si el acceso está habilitado. Con `PUBLIC_AUTH_ENABLED=false` (valor predeterminado), la API responde HTTP 403 a `POST /sesion`, `POST /registro` y `POST /recuperar`. Las sesiones no administrativas se tratan como anónimas mientras dure el bloqueo. Las consultas públicas, el cierre de sesión y la administración por `/admin/login` siguen operativos.
+
+Con `PUBLIC_AUTH_ENABLED=true` se habilitan los siguientes flujos de cuenta.
+
 * `POST /registro` recibe nombre, email y contraseña de 12 a 256 caracteres. Crea una cuenta solicitante. `POST /sesion` recibe email, contraseña y `otp` de seis dígitos si corresponde. `POST /recuperar` canjea el token de un solo uso emitido por CLI y una nueva contraseña. Estas operaciones públicas exigen JSON. El navegador debe usar un origen autorizado. Las cuentas con rol `admin` ingresan exclusivamente por `/admin/login` con contraseña, suma y segundo factor. Esta ruta HTML está fuera de `/api/v1`. El control de intentos se comparte en PostgreSQL.
 * El registro y el ingreso devuelven `usuario` y `csrf`. La cookie opaca `vu_id` dura dos horas, usa HttpOnly, SameSite=Lax, alcance `/` para compartirla entre `/admin` y `/api`, y Secure con HTTPS. `GET /sesion` devuelve el estado vigente o usuario nulo y token vacío. Incluir la cookie y la cabecera `X-CSRF-Token` en **todas** las escrituras autenticadas, incluso multipart y `DELETE /sesion`. Nunca incluir códigos de sesión en un enlace.
 * `GET /perfil` consulta la propia cuenta, incluidos ámbitos y el indicador `segundo_factor`. Para cambiar la contraseña enviar `actual`, `nueva` y el código `otp` cuando corresponda a `POST /perfil/contrasena`. La clave nueva debe diferir de la actual y medir de 12 a 256 caracteres. El éxito devuelve `ok` y un `csrf` vacío, revoca todas las sesiones de la cuenta y elimina la cookie. Volver a ingresar con la clave nueva.
@@ -65,7 +69,7 @@ El lote inicial contiene el número 1234 en Minas y José Pedro Varela. Con el c
 
 ## Solicitudes
 
-Ejemplo para una **cuenta solicitante de ensayo**. Ejecutar después del primer bloque con un usuario creado desde la interfaz. El siguiente código crea y presenta una solicitud local, por lo que no debe ejecutarse en una instalación real. Los nombres JSON de las claves se conservan en inglés cuando así lo requiere el contrato.
+Ejemplo para una **cuenta solicitante de ensayo** con `PUBLIC_AUTH_ENABLED=true`. Ejecutar después del primer bloque con un usuario creado desde la interfaz. El siguiente código crea y presenta una solicitud local, por lo que no debe ejecutarse en una instalación real. Los nombres JSON de las claves se conservan en inglés cuando así lo requiere el contrato.
 
 ```powershell
 if (-not (Invoke-RestMethod "$base/ready").ensayo) { throw 'Solo ensayo' }

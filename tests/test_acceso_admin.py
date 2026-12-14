@@ -12,6 +12,34 @@ from app.config import settings
 from app.gestion.models import DesafioAdmin, Usuario
 
 
+def test_modo_prueba_bloquea_el_acceso_publico(app, client, monkeypatch):
+    monkeypatch.delenv("PUBLIC_AUTH_ENABLED", raising=False)
+    assert settings()["PUBLIC_AUTH_ENABLED"] is False
+    app.config["PUBLIC_AUTH_ENABLED"] = False
+    inicio = client.get("/api/v1/sesion")
+    assert inicio.json == {"usuario": None, "csrf": "", "acceso_publico": False}
+    datos = {
+        "nombre": "Prueba",
+        "email": "acceso@ensayo.invalid",
+        "password": secrets.token_urlsafe(24),
+    }
+    for ruta in ("sesion", "registro", "recuperar"):
+        respuesta = client.post(f"/api/v1/{ruta}", json=datos)
+        assert respuesta.status_code == 403
+        assert "modo de prueba" in respuesta.json["error"]
+        assert "Set-Cookie" not in respuesta.headers
+    assert Usuario.query.count() == 0
+    assert client.get("/api/v1/capas").status_code == 200
+    assert client.get("/admin/login").status_code == 200
+
+    app.config["PUBLIC_AUTH_ENABLED"] = True
+    assert client.post("/api/v1/registro", json=datos).status_code == 201
+    assert client.get("/api/v1/sesion").json["acceso_publico"] is True
+    app.config["PUBLIC_AUTH_ENABLED"] = False
+    assert client.get("/api/v1/sesion").json == inicio.json
+    assert client.get("/api/v1/perfil").status_code == 404
+
+
 def test_solo_login_publico(client):
     for ruta in (
         "/",
@@ -71,6 +99,7 @@ def test_create_admin_y_doble_factor(app, client, superuser):
 
     credenciales = {"email": correo, "password": clave}
     assert client.post("/api/v1/sesion", json=credenciales).status_code == 401
+    app.config["PUBLIC_AUTH_ENABLED"] = False
     with patch("app.gestion.admin.enviar_correo") as salida:
         r = client.post(
             "/admin/login", data={**formulario_admin(client), **credenciales}
@@ -105,6 +134,8 @@ def test_create_admin_y_doble_factor(app, client, superuser):
     sesion = client.get("/api/v1/sesion").json
     assert sesion["usuario"]["is_superuser"] is superuser
     headers = {"X-CSRF-Token": sesion["csrf"]}
+    assert sesion["acceso_publico"] is False
+    app.config["PUBLIC_AUTH_ENABLED"] = True
     registro = (
         app.test_client()
         .post(

@@ -49,7 +49,9 @@ def ensayo():
 
 def test_salud_y_catalogo():
     assert leer("/live")[0]["estado"] == "activo"
-    assert leer("/sesion")[0] == {"csrf": "", "usuario": None}
+    sesion, _ = leer("/sesion")
+    assert sesion["usuario"] is None and sesion["csrf"] == ""
+    assert isinstance(sesion["acceso_publico"], bool)
     capas, _ = leer("/capas")
     assert "Minas" in capas["localidades"]
     capa, _ = leer("/capas/{capa}", parametros={"capa": "padrones"})

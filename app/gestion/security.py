@@ -150,7 +150,15 @@ def proteger():
         sesion = db.session.get(Sesion, huella(token))
         if sesion and not sesion.recuperar and sesion.vence > ahora():
             actor = db.session.get(Usuario, sesion.usuario_id)
-            if actor and actor.activo:
+            if (
+                actor
+                and actor.activo
+                and (
+                    current_app.config["PUBLIC_AUTH_ENABLED"]
+                    or "admin" in actor.roles
+                    or request.endpoint == "gestion.logout"
+                )
+            ):
                 g.usuario = actor
     if request.blueprint == "admin":
         if request.endpoint != "admin.login" and (
@@ -163,6 +171,11 @@ def proteger():
             require()
         return
     if request.endpoint in {"gestion.login", "gestion.registrar", "gestion.recuperar"}:
+        if not current_app.config["PUBLIC_AUTH_ENABLED"]:
+            fail(
+                403,
+                "El visor está en modo de prueba. El acceso público está deshabilitado.",
+            )
         if not request.is_json or (
             request.headers.get("Sec-Fetch-Site") == "cross-site"
             and not request.headers.get("Origin")
@@ -217,7 +230,11 @@ def iniciar(usuario, resp=None):
     audit("inicio_sesion", f"usuario:{usuario.id}")
     db.session.commit()
     if resp is None:
-        resp = jsonify(usuario=usuario.publico(), csrf=csrf(token))
+        resp = jsonify(
+            usuario=usuario.publico(),
+            csrf=csrf(token),
+            acceso_publico=current_app.config["PUBLIC_AUTH_ENABLED"],
+        )
     resp.set_cookie(
         COOKIE,
         token,
@@ -234,9 +251,11 @@ def iniciar(usuario, resp=None):
 
 @bp.get("/sesion")
 def sesion():
-    if g.usuario is None:
-        return dict(usuario=None, csrf="")
-    return dict(usuario=g.usuario.publico(), csrf=csrf(request.cookies[COOKIE]))
+    return {
+        "usuario": g.usuario.publico() if g.usuario else None,
+        "csrf": csrf(request.cookies[COOKIE]) if g.usuario else "",
+        "acceso_publico": current_app.config["PUBLIC_AUTH_ENABLED"],
+    }
 
 
 @bp.post("/sesion")

@@ -3,7 +3,11 @@
   "info": {
     "title": "Visor Urbano Lavalleja",
     "version": "1.0.0",
-    "description": "Contrato local de la API v1. Datos de ensayo sin validez institucional. Una operación protegida requiere sesión, ámbito y acción habilitada por el servidor. Toda escritura autenticada incluye el token CSRF de la sesión. Las fechas sin hora se interpretan en Uruguay."
+    "description": "Contrato local de la API v1. Datos de ensayo sin validez institucional. Una operación protegida requiere sesión, ámbito y acción habilitada por el servidor. Toda escritura autenticada incluye el token CSRF de la sesión. Las fechas sin hora se interpretan en Uruguay.",
+    "license": {
+      "name": "GNU Affero General Public License v3.0",
+      "url": "https://github.com/IntendenciaDeLavalleja/visor-urbano-backend/blob/main/LICENSE.txt"
+    }
   },
   "servers": [
     {
@@ -1237,7 +1241,7 @@
           "Identidad"
         ],
         "summary": "Iniciar una sesión revocable",
-        "description": "Acceso de solicitantes y personal sin rol de administrador. Las cuentas administrativas ingresan por /admin/login.",
+        "description": "Acceso de solicitantes y personal sin rol de administrador. Las cuentas administrativas ingresan por /admin/login. En modo de prueba con PUBLIC_AUTH_ENABLED=false la API responde 403.",
         "security": [],
         "requestBody": {
           "required": true,
@@ -1377,7 +1381,8 @@
           "503": {
             "$ref": "#/components/responses/E503"
           }
-        }
+        },
+        "description": "En modo de prueba con PUBLIC_AUTH_ENABLED=false la API responde 403."
       }
     },
     "/recuperar": {
@@ -1430,7 +1435,8 @@
           "503": {
             "$ref": "#/components/responses/E503"
           }
-        }
+        },
+        "description": "En modo de prueba con PUBLIC_AUTH_ENABLED=false la API responde 403."
       }
     },
     "/usuarios": {
@@ -4736,11 +4742,16 @@
           },
           "csrf": {
             "type": "string"
+          },
+          "acceso_publico": {
+            "type": "boolean",
+            "description": "Habilita el inicio de sesión público, el registro y la recuperación de contraseña."
           }
         },
         "required": [
           "usuario",
-          "csrf"
+          "csrf",
+          "acceso_publico"
         ]
       },
       "Perfil": {
