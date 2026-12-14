@@ -6,22 +6,17 @@
 
 El backend controla el inicio de sesión, el registro y la recuperación de contraseña con `PUBLIC_AUTH_ENABLED=false` por defecto. Esta opción es independiente de `DEMO`. Para habilitar esos flujos, configurá `PUBLIC_AUTH_ENABLED=true`, recreá el backend y recargá la página. El frontend consulta `GET /api/v1/sesion` y solo muestra los formularios si `acceso_publico` es verdadero.
 
-API Flask, administración, migraciones Alembic y PostgreSQL con PostGIS. La [interfaz web](https://github.com/IntendenciaDeLavalleja/visor-urbano-frontend) publica el mapa y reenvía `/api` y `/admin`. Los dos repositorios se despliegan por separado en el mismo servidor Docker.
+La API Flask publica cartografía, trámites y administración en `https://mapi.visorurbano.lavalleja.uy`. La [interfaz web](https://github.com/IntendenciaDeLavalleja/visor-urbano-frontend) se publica en `https://visorurbano.lavalleja.uy`. El navegador consulta directamente la API. PostgreSQL con PostGIS solo necesita conectividad privada con el backend.
 
 ## Despliegue en Coolify
 
-1. Prepará una red Docker dedicada al entorno. Creala una sola vez en el servidor con `docker network create visor-urbano-web`. Para otro entorno usá otro nombre en `VISOR_NETWORK` en ambos proyectos. Evitá compartir esta red entre producción y vistas previas.
-2. En [Coolify con Docker Compose](https://coolify.io/docs/applications/builds/docker-compose) seleccioná la rama `main`, directorio base `/` y archivo `/compose.yaml`. Dejá los servicios `backend` y `database` sin dominio y sin puertos publicados.
-3. Cargá las variables de [.env.example](.env.example) en el entorno de ejecución. Asigná a `SITE_URL` el origen HTTPS del frontend sin ruta ni barra al final. Usá cuatro valores aleatorios independientes para `DB_ROOT_PASSWORD`, `DB_PASSWORD`, `MIGRATION_PASSWORD` y `SECRET_KEY`. Podés generar cada uno en una terminal privada con `python -c "import secrets; print(secrets.token_hex(32))"`. Guardalos junto a los respaldos en un gestor seguro.
-4. Mantené `DEMO=0`, `FLASK_CONFIG=production` y `FORCE_HTTPS=true`. Configurá SMTP para los avisos y el segundo factor. `TRUSTED_PROXY_COUNT=2` presupone el proxy de entrada y Nginx. Comprobá que el proxy establezca `X-Forwarded-Proto` y que la cantidad de saltos coincida con el entorno.
-5. Desplegá una instancia de cada servicio. El primer arranque de PostGIS crea los roles y las extensiones en un volumen vacío. Con `AUTO_MIGRATE=true`, el backend aplica las migraciones e inicializa el catálogo antes de atender solicitudes. Esperá a que ambos servicios estén saludables y ejecutá `flask db check` en el contenedor `backend`.
-6. Desplegá el [frontend](https://github.com/IntendenciaDeLavalleja/visor-urbano-frontend#despliegue-en-coolify) con el mismo `VISOR_NETWORK` y `SITE_URL`. El alias interno de la API es `visor-urbano-api` en el puerto 8000. PostGIS permanece en la red privada del backend.
+Seguí la [guía de despliegue, variables y comprobación de HTTPS](docs/COOLIFY.md). Usá el [Dockerfile](Dockerfile), rama `main`, puerto interno `8000` y el dominio del backend. Configurá el origen de retorno y CORS con el dominio HTTPS del frontend, y autorizá el host de la API. El ejemplo de [variables](.env.example) presupone un único Traefik de confianza. Conservá la conexión existente a PostgreSQL, los secretos, los adjuntos y SMTP.
 
-Si usás el Dockerfile directamente, consultá la [configuración de PostGIS, la red y los controles de salud](docs/COOLIFY.md).
+El control de salud de la imagen verifica `/healthz`. Antes de desplegar el frontend verificá también `/api/v1/capas`, `/api/v1/sesion` y el preflight desde el exterior. El control interno no comprueba la terminación TLS.
 
 ### Puesta en servicio
 
-Comprobá que `/api/v1/ready` responda con `estado=disponible` y `ensayo=false` por el dominio del frontend. No hay contraseñas predefinidas. En la consola privada del backend ejecutá `flask create-admin USUARIO CORREO` y escribí la contraseña cuando se solicite. Verificá el segundo factor desde `/admin/login`. El indicador `--superuser` añade el perfil de auditoría.
+Comprobá que `/api/v1/ready` responda con `estado=disponible` y `ensayo=false` por el dominio del backend. En una instalación nueva, desde la consola privada del backend ejecutá `flask create-admin USUARIO CORREO` y escribí la contraseña cuando se solicite. Verificá el segundo factor desde `/admin/login`. El indicador `--superuser` añade el perfil de auditoría.
 
 La instalación de producción empieza sin padrones ni trámites de prueba. Antes de habilitar la atención pública, cargá las [capas validadas](docs/DATOS.md), revisá los [trámites](docs/TRAMITES.md) y comprobá el correo, los permisos, el certificado y la recuperación. La muestra de Minas y el comando `flask ensayo` corresponden a bases de ensayo independientes.
 
@@ -33,17 +28,16 @@ Antes de actualizar, ensayá la [recuperación](docs/RECUPERACION.md) y registr�
 
 ## Ensayo local
 
-Usá un entorno nuevo, Docker con contenedores Linux, Compose y Python 3.11 o superior. El script crea un archivo `.env` local con secretos aleatorios y se detiene si el archivo ya existe. La red se crea una sola vez.
+Usá un entorno nuevo, Docker con contenedores Linux, Compose y Python 3.11 o superior. El script crea un archivo `.env` local con secretos aleatorios y se detiene si el archivo ya existe. Compose mantiene la base en una red privada y expone la API de ensayo solo en 127.0.0.1:8000.
 
 ```sh
-docker network create visor-urbano-ensayo
 python scripts/ensayo.py
-docker compose up -d --build --wait
+docker compose -f compose.yaml -f compose.local.yaml up -d --build --wait
 docker compose exec -T backend flask db check
 docker compose exec -T backend flask ensayo
 ```
 
-Continuá con el [arranque del frontend](https://github.com/IntendenciaDeLavalleja/visor-urbano-frontend#ensayo-local). Si el puerto 8189 está ocupado, definí el mismo `HTTP_PORT` en las dos terminales antes de arrancar. Para detener los servicios y conservar los volúmenes usá `docker compose stop`. Mantené los volúmenes de ensayo separados de producción.
+Continuá con el [arranque del frontend](https://github.com/IntendenciaDeLavalleja/visor-urbano-frontend#ensayo-local). El visor usa 127.0.0.1:8189 y la API 127.0.0.1:8000. Para ejecutar los recorridos ciudadanos de Playwright agregá `PUBLIC_AUTH_ENABLED=true` en el `.env` de ensayo y repetí el comando de arranque. Para detener los servicios y conservar los volúmenes usá `docker compose stop`. Mantené los volúmenes de ensayo separados de producción.
 
 ## Verificación y fuentes
 

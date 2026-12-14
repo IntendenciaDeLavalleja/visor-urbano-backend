@@ -1,4 +1,4 @@
-"""Ensayo de caja negra con ambas vistas locales. Ver docs/API.md."""
+"""Ensayo de caja negra contra la API local. Ver docs/API.md."""
 
 import hashlib
 import json
@@ -17,7 +17,7 @@ from contrato import SPEC
 def leer(ruta, codigo=200, parametros=None, consulta="", cabeceras=None):
     url = SPEC["servers"][0]["url"] + ruta.format(**(parametros or {})) + consulta
     conexion = HTTPConnection(
-        "127.0.0.1", int(os.getenv("HTTP_PORT", "8189")), timeout=12
+        "127.0.0.1", int(os.getenv("HTTP_PORT", "8000")), timeout=12
     )
     try:
         conexion.request("GET", url, headers=cabeceras or {})
@@ -89,7 +89,9 @@ def test_minas():
     assert ficha["minas"]["sitios"] == ["Teatro Lavalleja"]
     assert not ficha["normativa"] and ficha["minas"]["categoria"] == "Urbano"
     leer("/padrones/{id}/geometria", parametros=params, consulta="?datos=ide")
-    archivo, _ = leer("/padrones/{id}/ficha.pdf", parametros=params, consulta="?datos=ide")
+    archivo, _ = leer(
+        "/padrones/{id}/ficha.pdf", parametros=params, consulta="?datos=ide"
+    )
     texto = " ".join(p.extract_text() for p in PdfReader(BytesIO(archivo)).pages)
     assert "Padrón 4063" in texto and "Teatro Lavalleja" in texto and "ENSAYO" in texto
     leer("/padrones/{id}/ficha.pdf", 404, parametros=params)
@@ -125,7 +127,7 @@ def test_consulta_y_geometria_publicas():
     assert error["solicitud"] == encabezados["X-Request-Id"]
 
 
-def test_ventana_proxy_y_etag():
+def test_ventana_y_etag():
     ruta = "/capas/{capa}/elementos"
     params = {"capa": "padrones"}
     consulta = "?bbox=-55.241,-34.381,-55.230,-34.372&zoom=17"

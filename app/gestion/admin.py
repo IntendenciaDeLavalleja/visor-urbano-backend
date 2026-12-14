@@ -25,8 +25,17 @@ admin = Blueprint("admin", __name__)
 def privado(resp):
     resp.headers["Cache-Control"] = "no-store"
     resp.headers["Referrer-Policy"] = "no-referrer"
+    # Chromium comprueba también el destino final de los redirects del POST.
+    # El formulario de contraseña sigue limitado al origen de administración.
+    destinos = "'self'"
+    if (
+        request.endpoint == "admin.login"
+        and "paso" in session
+        and resp.status_code not in (302, 303)
+    ):
+        destinos += " " + current_app.config["SITE_URL"]
     resp.headers["Content-Security-Policy"] = (
-        "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; "
+        f"default-src 'none'; style-src 'unsafe-inline'; form-action {destinos}; "
         "frame-ancestors 'none'; base-uri 'none'"
     )
     return resp

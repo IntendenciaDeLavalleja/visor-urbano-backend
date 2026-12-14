@@ -8,6 +8,7 @@ import pytest
 from test_gestion import formulario_admin
 from werkzeug.security import check_password_hash
 
+from app import create_app
 from app.config import settings
 from app.gestion.models import DesafioAdmin, Usuario
 
@@ -62,6 +63,7 @@ def test_solo_login_publico(client):
             assert r.status_code == 404 and "Location" not in r.headers, (ruta, metodo)
     r = client.get("/admin/login")
     assert r.status_code == 200 and "no-store" in r.headers["Cache-Control"]
+    assert "form-action 'self';" in r.headers["Content-Security-Policy"]
     assert client.post("/admin/login", data={}).status_code == 403
     assert (
         client.post(
@@ -75,7 +77,7 @@ def test_solo_login_publico(client):
 def test_create_admin_y_doble_factor(app, client, superuser):
     app.config.update(SMTP_HOST="correo.invalid", SMTP_FROM="admin@correo.invalid")
     correo = "prueba@ensayo.invalid"
-    clave = secrets.token_urlsafe(24)
+    clave = secrets.token_hex(24)
     cli = app.test_cli_runner()
     args = ["create-admin", "Persona", correo, clave]
     r = cli.invoke(args=args + (["true"] if superuser else []))
@@ -119,11 +121,19 @@ def test_create_admin_y_doble_factor(app, client, superuser):
         ).status_code
         == 401
     )
+    desafio = client.get("/admin/login")
+    csp = desafio.headers["Content-Security-Policy"]
+    assert f"form-action 'self' {app.config['SITE_URL']};" in csp
+    assert "frame-ancestors 'none'" in csp and "*" not in csp
     entrada = {**formulario_admin(client), "code": codigo}
     cookie = client.get_cookie("vu_acceso", path="/admin")
     r = client.post("/admin/login", data=entrada)
     assert r.status_code == 303 and r.location == "/admin/dashboard"
     assert DesafioAdmin.query.count() == 0
+    panel = client.get("/admin/dashboard")
+    assert panel.status_code == 302
+    assert panel.location == app.config["SITE_URL"] + "/?gestion=1"
+    assert "form-action 'self';" in panel.headers["Content-Security-Policy"]
     assert (
         client.get("/admin/dashboard", headers={"X-Visor-Frontend": "1"}).headers[
             "X-Accel-Redirect"
@@ -249,3 +259,45 @@ def test_configuracion_produccion(monkeypatch):
             m.setenv(key, valor)
             with pytest.raises(ValueError):
                 settings()
+
+
+@pytest.mark.parametrize(
+    "saltos,protocolo,esperado",
+    [("1", "https", 200), ("1", "http", 404), ("0", "https", 404)],
+)
+def test_origenes_separados_tras_proxy(monkeypatch, saltos, protocolo, esperado):
+    origen = "https://visor.example.org"
+    for clave, valor in {
+        "FLASK_CONFIG": "production",
+        "DEMO": "0",
+        "SITE_URL": origen,
+        "CORS_ALLOWED_ORIGINS": origen,
+        "ALLOWED_HOSTS": "api.visor.example.org",
+        "TRUSTED_PROXY_COUNT": saltos,
+        "FORCE_HTTPS": "true",
+        "PUBLIC_AUTH_ENABLED": "false",
+        "SECRET_KEY": secrets.token_hex(32),
+    }.items():
+        monkeypatch.setenv(clave, valor)
+    cliente = create_app({"TESTING": True}).test_client()
+    cab = {"Origin": origen, "X-Forwarded-Proto": protocolo}
+    base = "http://api.visor.example.org"
+    assert cliente.get("/api/v1/ready", base_url=base, headers=cab).status_code == 200
+    sesion = cliente.get("/api/v1/sesion", base_url=base, headers=cab)
+    assert sesion.status_code == esperado
+    assert ("Strict-Transport-Security" in sesion.headers) == (esperado == 200)
+    preflight = cliente.options(
+        "/api/v1/sesion",
+        base_url=base,
+        headers={
+            **cab,
+            "Access-Control-Request-Method": "DELETE",
+            "Access-Control-Request-Headers": "X-CSRF-Token",
+        },
+    )
+    assert preflight.status_code == (204 if esperado == 200 else 404)
+    if esperado == 200:
+        assert preflight.headers["Access-Control-Allow-Origin"] == origen
+        assert preflight.headers["Access-Control-Allow-Credentials"] == "true"
+        assert sesion.json["usuario"] is None
+        assert sesion.json["acceso_publico"] is False

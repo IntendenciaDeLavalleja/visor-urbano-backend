@@ -1,0 +1,5 @@
+# Solo para la API de ensayo. La base continúa en la red privada.
+services:
+  backend:
+    ports:
+      - "127.0.0.1:8000:8000"

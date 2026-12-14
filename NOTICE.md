@@ -20,7 +20,7 @@ El 14 de diciembre de 2026 se separaron los componentes para su despliegue, se d
 
 El código fuente de esta versión está disponible en los repositorios de la Intendencia de Lavalleja.
 
-- [Interfaz, mapa y proxy web](https://github.com/IntendenciaDeLavalleja/visor-urbano-frontend)
+- [Interfaz, mapa y recursos estáticos](https://github.com/IntendenciaDeLavalleja/visor-urbano-frontend)
 - [API, base de datos y migraciones](https://github.com/IntendenciaDeLavalleja/visor-urbano-backend)
 
 ## Licencia

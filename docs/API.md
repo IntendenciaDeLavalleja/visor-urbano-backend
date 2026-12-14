@@ -1,13 +1,13 @@
 # API HTTP de Visor Urbano Lavalleja
 
-La [especificación OpenAPI 3.0.3](openapi.json) enumera 49 operaciones en 41 rutas y describe los cuerpos, respuestas y límites. Por defecto, el navegador accede al frontend y a la API por el mismo origen. Los orígenes externos requieren autorización expresa en [la configuración](../README.md). Anteponer `/api/v1` a las rutas de esta guía. Salvo archivos y cargas multipart, el formato es JSON en UTF-8.
+La [especificación OpenAPI 3.0.3](openapi.json) enumera 49 operaciones en 41 rutas y describe los cuerpos, respuestas y límites. El navegador consulta directamente el dominio de la API. Flask admite credenciales desde el origen del frontend autorizado en [la configuración](COOLIFY.md). Anteponer `/api/v1` a las rutas de esta guía. Salvo archivos y cargas multipart, el formato es JSON en UTF-8.
 
 ## Consulta del centro de Minas
 
 En ensayo, `GET /capas` indica con `muestra_minas` si está disponible la [muestra de datos abiertos](https://github.com/NebyX1/visorurbano/blob/daf2a6b5493bd0dc539e2b776f962895aff0aac6/docs/minas.md). Usá `?datos=ide` al consultar el catálogo, buscar, identificar, obtener la ficha y descargar la geometría o el PDF. Una búsqueda por dígitos compara el número exacto. El campo opcional `minas` de la ficha incluye manzana, régimen, direcciones, geositios y categoría de suelo. El identificador interno se obtiene del resultado de búsqueda. En el ensayo, `POST /expedientes` recibe `padron_id` y `version_padron` de la ficha seleccionada. El servidor determina el parcelario con la identidad del padrón y comprueba la versión. La foto de fondo no interviene en la selección. En producción la muestra queda excluida.
 
 ```powershell
-$base = 'http://127.0.0.1:8189/api/v1'
+$base = 'http://127.0.0.1:8000/api/v1'
 $resultado = Invoke-RestMethod "$base/padrones?datos=ide&q=4063"
 $id = $resultado.items[0].id
 (Invoke-RestMethod "$base/padrones/$($id)?datos=ide").minas
@@ -18,7 +18,7 @@ $id = $resultado.items[0].id
 Ejemplo en PowerShell con la configuración local predeterminada y las capas sintéticas iniciales. Si se cambió el puerto, ajustar la variable. Los identificadores se obtienen de las respuestas.
 
 ```powershell
-$base = 'http://127.0.0.1:8189/api/v1'
+$base = 'http://127.0.0.1:8000/api/v1'
 $salud = Invoke-RestMethod "$base/ready"
 if (-not $salud.ensayo) { throw 'Se requiere ensayo local' }
 $capas = Invoke-RestMethod "$base/capas"
@@ -186,12 +186,12 @@ Flask responde con `error`, `solicitud` y cabecera `X-Request-Id`. Un rechazo de
 | 429 | Esperar antes de volver a intentar el acceso. |
 | 500, 503 | Guardar el identificador de solicitud cuando exista y revisar disponibilidad e integridad. |
 
-Desde la raíz, con el mismo Compose y las capas iniciales de prueba, se ejecutaron los controles siguientes en el host.
+Desde la raíz del repositorio en el host, con la [API local de ensayo](../README.md#ensayo-local) y sus capas iniciales, ejecutá estos controles con uv.
 
 ```powershell
 uvx openapi-spec-validator@0.9.0 docs/openapi.json
 docker compose exec -T backend flask routes | python scripts/contrato.py
-uv run --no-project --with openapi-schema-validator==0.9.0 --with pytest==9.2.0 --with pypdf==7.3.1 pytest -q scripts/prueba_contrato.py --junitxml=docs/pruebas/contrato.xml
+uv run --no-project --with openapi-schema-validator==0.9.0 --with pytest==9.2.0 --with pypdf==7.3.1 pytest -q scripts/prueba_contrato.py
 ```
 
-El [informe de contrato](https://github.com/NebyX1/visorurbano/blob/daf2a6b5493bd0dc539e2b776f962895aff0aac6/docs/pruebas/contrato.xml) recoge 23 pruebas HTTP por Nginx. Se comprobaron esquemas públicos JSON, validación de ventana y ETag, identificación, generación y verificación de la ficha PDF, guía PDF de requisitos vigente y denegación sin sesión de 17 lecturas privadas. La suite se conecta solo a 127.0.0.1, toma HTTP_PORT o 8189 y exige ensayo. La correspondencia de rutas no comprueba por sí sola los cuerpos de todas las escrituras. Consultar también [pruebas del backend](https://github.com/NebyX1/visorurbano/blob/daf2a6b5493bd0dc539e2b776f962895aff0aac6/docs/pruebas/pytest.xml) y [paridad](https://github.com/NebyX1/visorurbano/blob/daf2a6b5493bd0dc539e2b776f962895aff0aac6/docs/PARIDAD.md).
+Las [23 pruebas HTTP](../scripts/prueba_contrato.py) consultan directamente la API en 127.0.0.1, puerto 8000 por defecto. Si cambiaste ese puerto, indicá el puerto de la API en `HTTP_PORT` al ejecutar la suite. Las pruebas exigen datos de ensayo y comprueban los esquemas públicos, las ventanas, ETag, identificación, fichas y guías PDF, verificación y denegación de lecturas privadas sin sesión. La correspondencia de rutas por sí sola no comprueba todos los cuerpos de escritura.

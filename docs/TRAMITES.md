@@ -97,11 +97,11 @@ Los [contratos internos](../app/gestion/integrations.py) para pago, firma, valid
 
 ```powershell
 docker compose exec -T backend python -m pytest -q -p no:cacheprovider tests/test_gestion.py tests/test_bandeja.py tests/test_formularios.py tests/test_gestion_integraciones.py
-Set-Location frontend
+Set-Location ../visor-urbano-frontend
 npm.cmd test -- src/Gestion.test.tsx
 npm.cmd run e2e -- e2e/gestion.spec.ts --workers=1
 ```
 
-Pytest requiere visor_test en la misma instancia. Recrea el esquema de prueba. Playwright requiere los datos de ensayo ya cargados y el frontend en 127.0.0.1, puerto 8189. Genera siete cuentas con claves aleatorias, usa dos áreas y desactiva el grupo al finalizar. Mantiene los expedientes sintéticos y su trazabilidad. Se probaron presentación concurrente, doble decisión, acceso cruzado, versiones, derivación, rechazo, aprobación, cambio normativo, aviso de correo simulado, verificación de PDF y las tres variantes con requisitos. Las pruebas de contrato no demuestran integración real.
+Pytest requiere visor_test en la misma instancia. Recrea el esquema de prueba. Playwright requiere los datos de ensayo cargados, el acceso público habilitado para los recorridos ciudadanos, el frontend en 127.0.0.1:8189 y la API en 127.0.0.1:8000. Genera siete cuentas con claves aleatorias, usa dos áreas y desactiva el grupo al finalizar. Mantiene los expedientes sintéticos y su trazabilidad. Se probaron presentación concurrente, doble decisión, acceso cruzado, versiones, derivación, rechazo, aprobación, cambio normativo, aviso de correo simulado, verificación de PDF y las tres variantes con requisitos. Las pruebas de contrato no demuestran integración real.
 
 Las [pruebas de formularios](../tests/test_formularios.py) verifican una renovación presentada con la versión 2 y subsanada después de publicar las versiones 3 y 4. También comprueban que el PDF de requisitos omite las respuestas privadas, que la cuenta ajena no ve el formulario presencial y que se rechazan definiciones o valores inválidos. Las [pruebas del cliente](https://github.com/IntendenciaDeLavalleja/visor-urbano-frontend/blob/main/src/Gestion.test.tsx) cubren la captura parcial, la edición y la publicación de campos con sus requisitos.
