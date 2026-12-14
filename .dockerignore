@@ -1,0 +1,14 @@
+*
+!requirements.txt
+!arranque.sh
+!app/
+!datos/
+!migrations/
+!tests/
+**/__pycache__/
+**/.pytest_cache/
+**/private/
+**/.env*
+**/*.pem
+**/*.key
+**/*.log
